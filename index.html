@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>拾日 · 文件收纳</title>
+  <style>
+    :root {
+      font-family: Inter, "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      color: #272336;
+      background: #f7f6fa;
+      --paper: #fff;
+      --ink: #272336;
+      --muted: #645d73;
+      --line: #e9e5ef;
+      --accent: #5940ad;
+      --accent-dark: #49308e;
+      --accent-soft: #eee9fa;
+      --danger: #8f303b;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-width: 280px; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .54; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #7959df; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    h1, h2, p { margin: 0; }
+
+    .frame { width: min(1192px, calc(100% - 64px)); margin-inline: auto; }
+    .bar { border-bottom: 1px solid var(--line); background: var(--paper); }
+    .bar-inner { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand, .directory, .actions, .archive-actions { display: flex; align-items: center; gap: 10px; }
+    .brand { gap: 12px; white-space: nowrap; }
+    .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; color: #fff; background: var(--accent); border-radius: 11px; }
+    .brand-name { font-size: 18px; font-weight: 750; letter-spacing: .08em; }
+    .brand-caption { color: var(--muted); font-size: 12px; padding-left: 10px; border-left: 1px solid var(--line); }
+    .directory { min-width: 0; }
+    .directory-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+    .folder-icon { position: relative; display: block; flex: none; width: 16px; height: 12px; border: 1.5px solid currentColor; border-radius: 2px; }
+    .folder-icon::before { content: ""; position: absolute; top: -4px; left: -1.5px; width: 8px; height: 4px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0; }
+    .button { min-height: 38px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 650; white-space: nowrap; }
+    .button:hover:enabled { background: #f7f4fc; border-color: #dcd2ee; }
+    .button.primary { min-height: 43px; padding-inline: 18px; background: var(--accent); border-color: var(--accent); color: #fff; }
+    .button.primary:hover:enabled { background: var(--accent-dark); border-color: var(--accent-dark); }
+
+    main { padding-block: 34px 42px; }
+    .intake {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 10px;
+      min-height: 255px;
+      padding: 25px 18px;
+      border: 1px dashed #bba9e6;
+      border-radius: 19px;
+      background-color: #f1ecfb;
+      background-image: radial-gradient(#cdbde8 0.8px, transparent 0.8px), linear-gradient(105deg, #f3eefb 12%, transparent 55%, #e9dff9 100%);
+      background-size: 17px 17px, auto;
+      text-align: center;
+      transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .intake.is-dragging { border-color: var(--accent); background-color: #e4d6ff; box-shadow: inset 0 0 0 2px var(--accent); }
+    .intake-icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 2px; border: 1px solid #e0d5f0; border-radius: 13px; background: #fcfaff; color: var(--accent); font-size: 26px; line-height: 1; }
+    .intake h1 { font-size: clamp(22px, 4vw, 31px); letter-spacing: -.045em; }
+    .intake p { line-height: 1.6; color: var(--muted); font-size: 13px; }
+    kbd { padding: 1px 5px; border: 1px solid #d8cce9; border-radius: 4px; background: #fbf8ff; color: #54446d; font: 11px "IBM Plex Mono", Consolas, monospace; white-space: nowrap; }
+    .intake .actions { margin-top: 2px; justify-content: center; }
+    .notice, .batch { margin-top: 12px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .notice[data-tone="error"], .failures { color: var(--danger); }
+    .batch-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .batch progress { display: block; width: 100%; margin-top: 6px; accent-color: var(--accent); }
+    .failures { margin-block: 6px 0; padding-left: 20px; overflow-wrap: anywhere; }
+
+    .archive { display: grid; grid-template-columns: 226px minmax(0, 1fr); min-height: 362px; margin-top: 25px; border: 1px solid var(--line); border-radius: 17px; background: var(--paper); overflow: hidden; }
+    .dates { padding: 17px 13px; background: #faf9fc; border-right: 1px solid var(--line); }
+    .dates h2 { padding: 2px 10px 12px; color: var(--muted); font-size: 12px; font-weight: 650; }
+    .date-list { display: grid; gap: 4px; max-height: 430px; overflow: auto; padding: 3px; }
+    .date-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; width: 100%; padding: 8px 9px; border: 1px solid transparent; background: transparent; border-radius: 8px; color: var(--muted); text-align: left; font-size: 13px; }
+    .date-button:hover { background: #f1edf7; }
+    .date-button[aria-current="date"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 700; }
+    .date-button small { font-size: 11px; font-variant-numeric: tabular-nums; }
+    .files { min-width: 0; }
+    .archive-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 82px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+    .archive-title h2 { font-size: 20px; }
+    .archive-title p { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .archive-actions { justify-content: flex-end; }
+    .search { width: min(205px, 100%); min-height: 38px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fbfafc; color: var(--ink); font-size: 13px; }
+    .search::placeholder { color: var(--muted); }
+    .search:disabled { opacity: .62; }
+    .empty { min-height: 250px; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; }
+    .empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: #f4f0fb; color: var(--accent); }
+    .empty strong { margin-top: 3px; font-size: 14px; }
+    .empty p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .file-list { padding: 0 22px; margin: 0; list-style: none; }
+    .file-row { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 13px; align-items: center; min-height: 56px; padding-block: 8px; }
+    .file-row + .file-row { border-top: 1px solid var(--line); }
+    .file-type { border-radius: 6px; padding: 5px 3px; background: var(--accent-soft); color: var(--accent-dark); font-size: 10px; font-weight: 700; text-align: center; white-space: nowrap; }
+    .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+    @media (max-width: 740px) {
+      .frame { width: calc(100% - 32px); }
+      .bar-inner { min-height: 63px; }
+      .brand-caption, .directory > .folder-icon { display: none; }
+      main { padding-top: 20px; }
+      .intake { min-height: 220px; }
+      .archive { grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
+      .dates { padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .dates h2 { padding-bottom: 3px; }
+      .date-list { display: flex; }
+      .date-button { width: auto; flex: none; }
+      .archive-header { flex-wrap: wrap; padding-inline: 14px; }
+      .archive-actions { justify-content: stretch; flex: 1 1 200px; }
+      .search { flex: 1; width: 100%; min-width: 0; }
+      .file-list { padding-inline: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="frame bar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><span class="folder-icon"></span></span>
+        <span class="brand-name">拾日</span>
+        <span class="brand-caption">文件收纳</span>
+      </div>
+      <div class="directory">
+        <span class="folder-icon" aria-hidden="true"></span>
+        <span class="directory-name" id="directory-name">未选择收纳目录</span>
+        <button class="button" id="switch-directory" type="button" hidden>切换目录</button>
+        <button class="button" id="connect-directory" type="button">选择收纳目录</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section class="intake" id="intake" aria-labelledby="intake-title">
+      <div class="intake-icon" aria-hidden="true">↓</div>
+      <h1 id="intake-title">拖入文件</h1>
+      <p>也可以在资源管理器复制文件，再到这里按 <kbd>Ctrl+V</kbd></p>
+      <div class="actions">
+        <button class="button primary" id="choose-files" type="button">选择文件</button>
+      </div>
+      <input id="file-input" type="file" multiple hidden>
+    </section>
+
+    <p class="notice" id="notice" role="status" hidden></p>
+    <section class="batch" id="batch" aria-label="导入结果" hidden>
+      <div class="batch-line">
+        <p id="batch-status" role="status"></p>
+        <button class="button" id="retry" type="button" hidden>重试失败项</button>
+      </div>
+      <progress id="progress" aria-label="已处理文件" hidden></progress>
+      <ul class="failures" id="failures" hidden></ul>
+    </section>
+
+    <section class="archive" aria-labelledby="archive-title">
+      <nav class="dates" aria-label="归档日期">
+        <h2>归档日期</h2>
+        <div class="date-list" id="date-list"></div>
+      </nav>
+      <div class="files" id="files-panel">
+        <header class="archive-header">
+          <div class="archive-title">
+            <h2 id="archive-title">今天</h2>
+            <p id="file-count"></p>
+          </div>
+          <div class="archive-actions">
+            <input class="search" id="search" type="search" placeholder="筛选文件名" aria-label="筛选文件名" disabled>
+            <button class="button" id="refresh" type="button" disabled>刷新</button>
+          </div>
+        </header>
+        <div class="empty" id="empty">
+          <span class="empty-icon" aria-hidden="true"><span class="folder-icon"></span></span>
+          <strong id="empty-title">先选择收纳目录</strong>
+          <p id="empty-detail">可以在「文档」里新建一个内测文件夹。</p>
+        </div>
+        <ul class="file-list" id="file-list" aria-label="当天文件" hidden></ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map((element) => [element.id, element]));
+    const state = {
+      directory: null,
+      access: 'none',
+      changingDirectory: false,
+      pending: [],
+      batch: null,
+      today: localDate(),
+      selected: localDate(),
+      dates: [],
+      files: [],
+      readVersion: 0,
+      reading: false,
+      readError: '',
+    };
+    const supported = typeof window.showDirectoryPicker === 'function';
+    const names = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
+
+    function localDate(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function isArchiveDate(name) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(name)) return false;
+      return localDate(new Date(`${name}T12:00:00`)) === name;
+    }
+
+    function setNotice(message = '', tone = '') {
+      ui.notice.textContent = message;
+      ui.notice.dataset.tone = tone;
+      ui.notice.hidden = !message;
+    }
+
+    function describeError(error) {
+      switch (error?.name) {
+        case 'NotAllowedError': return '浏览器没有目录读写权限。';
+        case 'NotFoundError': return '文件或目录已被移动或删除。';
+        case 'TypeMismatchError': return '磁盘上有同名项目占用了该位置。';
+        case 'NoModificationAllowedError': return '目标文件当前无法写入。';
+        case 'QuotaExceededError': return '可用存储空间不足。';
+        case 'NotReadableError': return '文件当前无法读取。';
+        case 'SecurityError': return '浏览器阻止了对此位置的访问。';
+        case 'AbortError': return '操作已中断。';
+        default: return error?.message || '操作失败，请重试。';
+      }
+    }
+
+    function openSettings() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('fileddc', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('settings');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function readSavedDirectory() {
+      const database = await openSettings();
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = database.transaction('settings', 'readonly');
+          const request = transaction.objectStore('settings').get('directory');
+          transaction.oncomplete = () => resolve(request.result);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      } finally {
+        database.close();
+      }
+    }
+
+    async function rememberDirectory(handle) {
+      const database = await openSettings();
+      try {
+        await new Promise((resolve, reject) => {
+          const transaction = database.transaction('settings', 'readwrite');
+          transaction.oncomplete = resolve;
+          transaction.onabort = () => reject(transaction.error);
+          transaction.objectStore('settings').put(handle, 'directory');
+        });
+      } finally {
+        database.close();
+      }
+    }
+
+    function renderControls() {
+      const connected = state.access === 'granted';
+      const busy = state.changingDirectory || Boolean(state.batch?.running);
+      ui['directory-name'].textContent = state.directory?.name || '未选择收纳目录';
+      ui['directory-name'].title = ui['directory-name'].textContent;
+      ui['connect-directory'].hidden = connected;
+      ui['connect-directory'].textContent = state.directory ? '重新连接' : '选择收纳目录';
+      ui['switch-directory'].hidden = !state.directory;
+      ui['connect-directory'].disabled = !supported || busy;
+      ui['switch-directory'].disabled = !supported || busy;
+      ui['choose-files'].disabled = !supported || busy;
+      ui.refresh.disabled = !connected || state.reading;
+      ui.search.disabled = !connected;
+      ui.retry.disabled = !connected || busy;
+    }
+
+    function renderDates() {
+      const activeDate = document.activeElement?.dataset.date;
+      const dates = [state.today, ...state.dates.filter((date) => date !== state.today)];
+      ui['date-list'].replaceChildren(...dates.map((date) => {
+        const button = document.createElement('button');
+        button.className = 'date-button';
+        button.type = 'button';
+        button.dataset.date = date;
+        if (date === state.selected) button.setAttribute('aria-current', 'date');
+        if (date === state.today) {
+          button.append('今天');
+          const dateLabel = document.createElement('small');
+          dateLabel.textContent = date;
+          button.append(dateLabel);
+        } else {
+          button.textContent = date;
+        }
+        return button;
+      }));
+      if (activeDate) {
+        ui['date-list'].querySelector(`[data-date="${activeDate}"]`)?.focus({ preventScroll: true });
+      }
+    }
+
+    function renderFiles() {
+      const connected = state.access === 'granted';
+      const query = ui.search.value.trim().toLocaleLowerCase();
+      const files = state.files.filter(({ name }) => name.toLocaleLowerCase().includes(query));
+      ui['archive-title'].textContent = state.selected === state.today ? '今天' : state.selected;
+      ui['file-count'].textContent = connected && !state.reading && !state.readError
+        ? (query ? `${files.length} / ${state.files.length} 个文件` : `${state.files.length} 个文件`)
+        : '';
+      ui['files-panel'].setAttribute('aria-busy', String(state.reading));
+
+      const visible = connected && !state.reading && !state.readError && files.length > 0;
+      ui['file-list'].hidden = !visible;
+      ui.empty.hidden = visible;
+      if (visible) {
+        ui['file-list'].replaceChildren(...files.map(fileRow));
+        return;
+      }
+
+      ui['file-list'].replaceChildren();
+      let title = '先选择收纳目录';
+      let detail = '可以在「文档」里新建一个内测文件夹。';
+      if (!supported) {
+        title = '请使用 Edge 或 Chrome';
+        detail = '双击内测启动脚本即可打开本机页面。';
+      } else if (state.access === 'prompt') {
+        title = '重新连接收纳目录';
+        detail = '授权后即可查看磁盘上已有的日期归档。';
+      } else if (state.reading) {
+        title = '正在读取目录';
+        detail = '';
+      } else if (state.readError) {
+        title = '无法读取归档';
+        detail = state.readError;
+      } else if (connected && query) {
+        title = '没有匹配的文件';
+        detail = '试试其他文件名关键词。';
+      } else if (connected) {
+        title = '这一天还没有文件';
+        detail = state.selected === state.today ? '导入的文件会出现在这里。' : '可以刷新查看磁盘上的最新内容。';
+      }
+      ui['empty-title'].textContent = title;
+      ui['empty-detail'].textContent = detail;
+      ui['empty-detail'].hidden = !detail;
+    }
+
+    function fileRow(handle) {
+      const row = document.createElement('li');
+      row.className = 'file-row';
+      const extension = /\.([a-z\d]{1,5})$/i.exec(handle.name)?.[1];
+      const type = document.createElement('span');
+      type.className = 'file-type';
+      type.textContent = extension?.toUpperCase() || '文件';
+      const name = document.createElement('span');
+      name.className = 'file-name';
+      name.textContent = handle.name;
+      name.title = handle.name;
+      const button = document.createElement('button');
+      button.className = 'button';
+      button.type = 'button';
+      button.textContent = '下载';
+      button.setAttribute('aria-label', `下载 ${handle.name}`);
+      button.addEventListener('click', () => downloadFile(handle));
+      row.append(type, name, button);
+      return row;
+    }
+
+    async function downloadFile(handle) {
+      setNotice();
+      try {
+        const file = await handle.getFile();
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch (error) {
+        setNotice(`无法下载 ${handle.name}。${describeError(error)}`, 'error');
+      }
+    }
+
+    async function refreshArchive() {
+      const version = ++state.readVersion;
+      const { directory, access } = state;
+      state.readError = '';
+      state.reading = access === 'granted';
+      renderControls();
+      renderDates();
+      renderFiles();
+      if (access !== 'granted') return;
+
+      try {
+        const dayDirectories = new Map();
+        for await (const handle of directory.values()) {
+          if (handle.kind === 'directory' && isArchiveDate(handle.name)) dayDirectories.set(handle.name, handle);
+        }
+        if (version !== state.readVersion) return;
+        const dates = [...dayDirectories.keys()].sort().reverse();
+        const selected = dayDirectories.has(state.selected) ? state.selected : state.today;
+        const files = [];
+        const dayDirectory = dayDirectories.get(selected);
+        if (dayDirectory) {
+          for await (const handle of dayDirectory.values()) {
+            if (handle.kind === 'file') files.push(handle);
+          }
+        }
+        if (version !== state.readVersion) return;
+        state.dates = dates;
+        state.selected = selected;
+        state.files = files.sort((left, right) => names.compare(left.name, right.name));
+      } catch (error) {
+        if (version !== state.readVersion) return;
+        state.files = [];
+        state.readError = describeError(error);
+        if (error.name === 'NotAllowedError') state.access = 'prompt';
+      } finally {
+        if (version === state.readVersion) {
+          state.reading = false;
+          renderControls();
+          renderDates();
+          renderFiles();
+        }
+      }
+    }
+
+    async function connectDirectory(useSavedDirectory) {
+      if (!supported || state.changingDirectory || state.batch?.running) return;
+      state.changingDirectory = true;
+      renderControls();
+      setNotice();
+      let rememberFailed = false;
+      try {
+        if (useSavedDirectory && state.directory) {
+          const permission = await state.directory.requestPermission({ mode: 'readwrite' });
+          if (permission !== 'granted') {
+            setNotice('请授权目录读写，或切换到另一个收纳目录。', 'error');
+            return;
+          }
+        } else {
+          const directory = await window.showDirectoryPicker({ startIn: 'documents', mode: 'readwrite' });
+          state.readVersion += 1;
+          state.directory = directory;
+          state.access = 'granted';
+          state.dates = [];
+          state.files = [];
+          state.selected = state.today;
+          state.batch = null;
+          ui.search.value = '';
+          renderBatch();
+          try {
+            await rememberDirectory(directory);
+          } catch {
+            rememberFailed = true;
+          }
+        }
+        state.access = 'granted';
+        const pending = state.pending;
+        state.pending = [];
+        if (pending.length) {
+          state.changingDirectory = false;
+          await importFiles(pending);
+        } else {
+          await refreshArchive();
+        }
+        if (rememberFailed) setNotice('本次会话已连接。重开页面后需要再选一次目录。');
+      } catch (error) {
+        if (error.name !== 'AbortError') setNotice(describeError(error), 'error');
+        else if (state.pending.length) showPendingNotice();
+      } finally {
+        state.changingDirectory = false;
+        renderControls();
+      }
+    }
+
+    function showPendingNotice() {
+      const action = state.directory ? '重新连接' : '选择收纳目录';
+      setNotice(`${state.pending.length} 个文件待导入。点击「${action}」后继续。`);
+    }
+
+    function receiveFiles(files) {
+      if (!supported || files.length === 0) return;
+      if (state.batch?.running || state.changingDirectory) {
+        setNotice('当前操作完成后，请重新放入这些文件。');
+        return;
+      }
+      if (state.access !== 'granted') {
+        state.pending.push(...files);
+        showPendingNotice();
+        ui['connect-directory'].focus();
+        return;
+      }
+      void importFiles(files);
+    }
+
+    function importName(name) {
+      let safeName = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '') || '未命名文件';
+      if (/^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])\s*(\.|$)/i.test(safeName)) safeName = `_${safeName}`;
+      return safeName;
+    }
+
+    async function copyFile(directory, file) {
+      const source = file.stream();
+      const name = importName(file.name);
+      const lastDot = name.lastIndexOf('.');
+      const dot = name.length - lastDot <= 32 ? lastDot : -1;
+      const base = dot > 0 ? name.slice(0, dot) : name;
+      const extension = dot > 0 ? name.slice(dot) : '';
+      let target;
+      let targetName;
+
+      for (let number = 1; !target; number += 1) {
+        const suffix = number === 1 ? '' : ` (${number})`;
+        let stem = base.slice(0, Math.max(1, 255 - extension.length - suffix.length));
+        stem = stem.replace(/[\uD800-\uDBFF]$/, '').replace(/[. ]+$/, '') || '_';
+        targetName = `${stem}${suffix}${extension}`;
+        try {
+          await directory.getFileHandle(targetName);
+          continue;
+        } catch (error) {
+          if (error.name === 'TypeMismatchError') continue;
+          if (error.name !== 'NotFoundError') throw error;
+        }
+        target = await directory.getFileHandle(targetName, { create: true });
+      }
+
+      if ((await target.getFile()).size !== 0) {
+        throw new Error('写入前发现磁盘上已有同名内容，请重试。');
+      }
+      try {
+        const writable = await target.createWritable();
+        await source.pipeTo(writable);
+      } catch (error) {
+        try {
+          const current = await directory.getFileHandle(targetName);
+          if (await current.isSameEntry(target) && (await current.getFile()).size === 0) {
+            await directory.removeEntry(targetName);
+          }
+        } catch {
+          // Keep the original copy error when cleanup is unavailable.
+        }
+        throw error;
+      }
+    }
+
+    function renderBatch() {
+      const batch = state.batch;
+      ui.batch.hidden = !batch;
+      if (!batch) return;
+      const failed = batch.failed.length;
+      ui['batch-status'].textContent = batch.running
+        ? `${batch.date} · 已处理 ${batch.processed} / ${batch.total} 个文件`
+        : `${batch.date} · 已归档 ${batch.processed - failed} 个文件${failed ? `，${failed} 个失败` : ''}`;
+      ui.progress.hidden = !batch.running;
+      ui.progress.max = batch.total;
+      ui.progress.value = batch.processed;
+      ui.retry.hidden = batch.running || !failed;
+      ui.failures.hidden = !failed;
+      ui.failures.replaceChildren(...batch.failed.map(({ file, error }) => {
+        const item = document.createElement('li');
+        item.textContent = `${file.name} · ${error}`;
+        return item;
+      }));
+    }
+
+    async function importFiles(files, retryDate) {
+      const date = retryDate || localDate();
+      const directory = state.directory;
+      const batch = { date, total: files.length, processed: 0, failed: [], running: true };
+      state.batch = batch;
+      setNotice();
+      renderControls();
+      renderBatch();
+
+      async function writeBatch() {
+        const day = await directory.getDirectoryHandle(date, { create: true });
+        for (const file of files) {
+          try {
+            await copyFile(day, file);
+          } catch (error) {
+            batch.failed.push({ file, error: describeError(error) });
+          }
+          batch.processed += 1;
+          renderBatch();
+        }
+      }
+
+      try {
+        if (navigator.locks) await navigator.locks.request('fileddc-write', writeBatch);
+        else await writeBatch();
+      } catch (error) {
+        const message = describeError(error);
+        for (const file of files.slice(batch.processed)) batch.failed.push({ file, error: message });
+        batch.processed = batch.total;
+      } finally {
+        batch.running = false;
+        updateToday();
+        state.selected = date;
+        ui.search.value = '';
+        renderBatch();
+        await refreshArchive();
+        if (batch.failed.length && state.access === 'prompt') {
+          setNotice('请重新连接目录，再重试失败项。', 'error');
+        }
+      }
+    }
+
+    function updateToday() {
+      const today = localDate();
+      if (today === state.today) return false;
+      if (state.selected === state.today) state.selected = today;
+      state.today = today;
+      return true;
+    }
+
+    function scheduleMidnight() {
+      const now = new Date();
+      const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      setTimeout(() => {
+        if (updateToday()) void refreshArchive();
+        scheduleMidnight();
+      }, nextDay - now + 100);
+    }
+
+    ui['connect-directory'].addEventListener('click', () => connectDirectory(true));
+    ui['switch-directory'].addEventListener('click', () => connectDirectory(false));
+    ui['choose-files'].addEventListener('click', () => ui['file-input'].click());
+    ui['file-input'].addEventListener('change', () => {
+      const files = [...ui['file-input'].files];
+      ui['file-input'].value = '';
+      receiveFiles(files);
+    });
+    ui['date-list'].addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-date]');
+      if (!button || button.dataset.date === state.selected) return;
+      state.selected = button.dataset.date;
+      ui.search.value = '';
+      void refreshArchive();
+    });
+    ui.refresh.addEventListener('click', () => {
+      updateToday();
+      void refreshArchive();
+    });
+    ui.search.addEventListener('input', renderFiles);
+    ui.retry.addEventListener('click', () => {
+      const { date, failed } = state.batch;
+      void importFiles(failed.map(({ file }) => file), date);
+    });
+
+    document.addEventListener('paste', (event) => {
+      const transfer = event.clipboardData;
+      if (!transfer) return;
+      const files = [...transfer.files];
+      if (!files.length) {
+        for (const item of transfer.items) {
+          if (item.kind === 'file') {
+            const file = item.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+      }
+      if (files.length) {
+        event.preventDefault();
+        receiveFiles(files);
+      } else if (event.target !== ui.search) {
+        setNotice('没有读到剪贴板文件。可以拖入文件，或点击「选择文件」。');
+      }
+    });
+
+    let dragDepth = 0;
+    document.addEventListener('dragenter', (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      dragDepth += 1;
+      ui.intake.classList.add('is-dragging');
+    });
+    document.addEventListener('dragover', (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    });
+    document.addEventListener('dragleave', (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) ui.intake.classList.remove('is-dragging');
+    });
+    document.addEventListener('drop', (event) => {
+      const transfer = event.dataTransfer;
+      if (!transfer?.types.includes('Files')) return;
+      event.preventDefault();
+      dragDepth = 0;
+      ui.intake.classList.remove('is-dragging');
+      const droppedItems = [...transfer.items].filter((item) => item.kind === 'file');
+      const files = droppedItems.length ? [] : [...transfer.files];
+      let folders = 0;
+      for (const item of droppedItems) {
+        if (item.webkitGetAsEntry?.()?.isDirectory) {
+          folders += 1;
+        } else {
+          const file = item.getAsFile();
+          if (file) files.push(file);
+        }
+      }
+      receiveFiles(files);
+      if (folders && !files.length) setNotice('请拖入文件夹里的文件。');
+      if (folders && files.length) {
+        const status = ui.notice.hidden ? '' : `${ui.notice.textContent} `;
+        setNotice(`${status}已跳过 ${folders} 个文件夹。`);
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && updateToday()) void refreshArchive();
+    });
+
+    async function initialize() {
+      if (supported) {
+        state.changingDirectory = true;
+        renderControls();
+        try {
+          const saved = await readSavedDirectory();
+          if (saved) {
+            state.directory = saved;
+            state.access = await saved.queryPermission({ mode: 'readwrite' }) === 'granted' ? 'granted' : 'prompt';
+          }
+        } catch {
+          if (state.directory) state.access = 'prompt';
+        } finally {
+          state.changingDirectory = false;
+        }
+      }
+      await refreshArchive();
+      scheduleMidnight();
+    }
+
+    void initialize();
+  </script>
+</body>
+</html>
